@@ -4,6 +4,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import {
+  buildFluxNeuralUrl,
+  resolveAccurateVisual,
+  searchVisualCandidates,
+} from './visualEngine.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -398,27 +403,36 @@ function seedUserStarterAssets(userId) {
     const starterMedia = [
       {
         id: uid('med'),
-        title: 'Capa · Atlas de Sistemas Vitais',
-        prompt: 'Arquitetura biológica humana e redes neurais luminosas',
+        title: 'Diagrama Anatômico · Coração Humano (PT)',
+        prompt: 'Sistema cardiovascular e câmaras do coração humano',
         style: 'scientific',
         kind: 'image',
-        mimeType: 'image/svg+xml',
-        dataUrl: generateArtisticSvgDataUrl({
-          prompt: 'Atlas de Anatomia & Redes Neurais',
-          style: 'scientific',
-          aspect: '16:9',
-        }),
+        mimeType: 'image/png',
+        dataUrl:
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Diagram_of_the_human_heart_%28cropped%29_pt.svg/1280px-Diagram_of_the_human_heart_%28cropped%29_pt.svg.png',
         createdAt: new Date().toISOString(),
       },
       {
         id: uid('med'),
-        title: 'Cena · Bosque das Folhas Douradas',
-        prompt: 'Floresta encantada ao entardecer com vaga-lumes dourados',
+        title: 'Prancha · Esqueleto Humano Completo',
+        prompt: 'Arquitetura óssea e sistema esquelético humano',
+        style: 'scientific',
+        kind: 'image',
+        mimeType: 'image/png',
+        dataUrl:
+          'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Human_skeleton_front_en.svg/1280px-Human_skeleton_front_en.svg.png',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: uid('med'),
+        title: 'Cena · Bosque Luminoso das Folhas Douradas',
+        prompt: 'Floresta encantada ao entardecer com lanterna dourada',
         style: 'watercolor',
         kind: 'image',
-        mimeType: 'image/svg+xml',
-        dataUrl: generateArtisticSvgDataUrl({
-          prompt: 'Bosque Luminoso das Folhas Douradas',
+        mimeType: 'image/jpeg',
+        dataUrl: buildFluxNeuralUrl({
+          prompt: 'Floresta encantada com folhas douradas e menina de capa amarela com lanterna',
+          department: 'Histórias e aventuras',
           style: 'watercolor',
           aspect: '16:9',
         }),
@@ -926,8 +940,10 @@ export async function handleApiRequest(req, res) {
     if (pathname === '/api/ai/generate-image' && method === 'POST') {
       const {
         prompt = 'Ilustração Editorial',
+        department = '',
         style = 'editorial',
         aspect = '16:9',
+        sourceMode = 'auto',
         isAvatar = false,
         saveToLibrary = true,
       } = await readJsonBody(req);
@@ -935,67 +951,66 @@ export async function handleApiRequest(req, res) {
       const secrets = getUserSecrets(user.id);
       const brand = store.get('brand_kits', user.id) || {};
 
-      let dataUrl = '';
-      let mimeType = 'image/svg+xml';
-      let usedEngine = 'local-artistic';
-
-      if (secrets.provider === 'openai' && secrets.openai_key) {
-        try {
-          const size = aspect === '1:1' || isAvatar ? '1024x1024' : '1792x1024';
-          const imgRes = await fetch('https://api.openai.com/v1/images/generations', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${secrets.openai_key}`,
-            },
-            body: JSON.stringify({
-              model: 'dall-e-3',
-              prompt: `${prompt}. Visual style: ${style}, high quality editorial illustration.`,
-              n: 1,
-              size,
-              response_format: 'b64_json',
-            }),
-          });
-          if (imgRes.ok) {
-            const imgData = await imgRes.json();
-            const b64 = imgData?.data?.[0]?.b64_json;
-            if (b64) {
-              dataUrl = `data:image/png;base64,${b64}`;
-              mimeType = 'image/png';
-              usedEngine = 'openai-dalle3';
-            }
-          }
-        } catch {
-          // fallback below
-        }
-      }
-
-      if (!dataUrl) {
-        dataUrl = generateArtisticSvgDataUrl({
-          prompt,
-          style,
-          aspect,
-          isAvatar,
-          primaryColor: brand.primaryColor || '#7656ee',
-          secondaryColor: brand.secondaryColor || '#e943a7',
-          accentColor: brand.accentColor || '#42c6d4',
-        });
-      }
+      const resolved = await resolveAccurateVisual({
+        prompt,
+        department,
+        style,
+        aspect,
+        sourceMode,
+        isAvatar,
+        secrets,
+        fallbackSvgFn: () =>
+          generateArtisticSvgDataUrl({
+            prompt,
+            style,
+            aspect,
+            isAvatar,
+            primaryColor: brand.primaryColor || '#7656ee',
+            secondaryColor: brand.secondaryColor || '#e943a7',
+            accentColor: brand.accentColor || '#42c6d4',
+          }),
+      });
 
       const id = uid('med');
       const asset = {
         id,
-        title: prompt.length > 44 ? `${prompt.slice(0, 41)}...` : prompt,
+        title: prompt.length > 48 ? `${prompt.slice(0, 45)}...` : prompt,
         prompt,
         style,
         kind: 'image',
-        mimeType,
-        dataUrl,
+        mimeType: resolved.mimeType,
+        dataUrl: resolved.dataUrl,
+        backupUrl: resolved.backupUrl,
+        isDiagram: resolved.isDiagram,
+        sourceLabel: resolved.sourceLabel,
         createdAt: new Date().toISOString(),
       };
 
       if (saveToLibrary) store.put('media_assets', id, asset, user.id);
-      return sendJson(res, 200, { usedEngine, asset });
+      return sendJson(res, 200, {
+        usedEngine: resolved.usedEngine,
+        sourceLabel: resolved.sourceLabel,
+        isDiagram: resolved.isDiagram,
+        backupUrl: resolved.backupUrl,
+        asset,
+      });
+    }
+
+    if (pathname === '/api/ai/search-images' && method === 'POST') {
+      const {
+        prompt = 'Ilustração Editorial',
+        department = '',
+        style = 'editorial',
+        aspect = '16:9',
+      } = await readJsonBody(req);
+
+      const candidates = await searchVisualCandidates({
+        prompt,
+        department,
+        style,
+        aspect,
+      });
+      return sendJson(res, 200, { candidates });
     }
 
     if (pathname === '/api/ai/tts' && method === 'POST') {

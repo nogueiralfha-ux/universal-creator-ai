@@ -3187,3 +3187,164 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* =================================================
+   V3 PRECISION VISUAL ENGINE: SMART IMAGE & PICKER
+   ================================================= */
+.smart-img-frame {
+  position: relative;
+  width: 100%;
+  min-height: 180px;
+  background: #0d152b;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.smart-img-frame.smart-img-contain {
+  background: #f8fafd;
+  padding: 14px;
+  min-height: 240px;
+}
+
+.smart-img-frame img {
+  width: 100%;
+  height: 100%;
+  max-height: 390px;
+  object-fit: cover;
+  display: block;
+  transition: opacity 0.28s var(--ease);
+}
+
+.smart-img-frame.smart-img-contain img,
+.img-fit-contain {
+  object-fit: contain !important;
+  max-height: 440px !important;
+  width: auto !important;
+  max-width: 100% !important;
+  margin: 0 auto;
+}
+
+.media-thumb-wrap .smart-img-frame {
+  min-height: 100%;
+  height: 100%;
+}
+
+.media-thumb-wrap .smart-img-frame.smart-img-contain {
+  padding: 8px;
+  min-height: 100%;
+}
+
+.media-thumb-wrap .smart-img-frame.smart-img-contain img {
+  max-height: 100% !important;
+}
+
+.smart-img-shimmer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(110deg, #121c38 8%, #22315e 18%, #121c38 33%);
+  background-size: 200% 100%;
+  animation: studioShimmer 1.4s linear infinite;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 10.5px;
+  font-weight: 600;
+  z-index: 2;
+}
+
+@keyframes studioShimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
+
+.image-source-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  background: hsl(225, 40%, 97%);
+  border-bottom: 1px solid var(--line);
+}
+
+.image-source-tag {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--purple);
+  letter-spacing: 0.4px;
+}
+
+.candidates-panel {
+  border: 1px solid hsl(253, 75%, 88%);
+  background: hsl(253, 100%, 99%);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.inline-candidates {
+  margin: 8px 10px 10px;
+}
+
+.candidates-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.candidate-pick-card {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.candidate-pick-card:hover {
+  border-color: var(--purple);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px hsla(253, 80%, 55%, 0.14);
+}
+
+.candidate-pick-card .smart-img-frame {
+  aspect-ratio: 16 / 10;
+  min-height: 110px;
+}
+
+.candidate-pick-card .smart-img-frame img {
+  max-height: 125px !important;
+}
+
+.candidate-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  background: rgba(7, 16, 30, 0.78);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 8px;
+  z-index: 3;
+}
+
+.candidate-pick-card small {
+  padding: 7px 8px;
+  font-size: 9px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .candidates-picker-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

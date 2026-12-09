@@ -1,10 +1,14 @@
 import React, { useRef, useState } from 'react';
+import { searchVisualCandidatesViaApi } from '../services/apiClient';
 import {
   BrandKit,
+  ImageSourceMode,
   ImageStylePreset,
   MediaAsset,
   Project,
+  VisualCandidate,
 } from '../types/studio';
+import { SmartImage } from './SmartImage';
 
 interface ImageStudioViewProps {
   mediaAssets: MediaAsset[];
@@ -14,7 +18,9 @@ interface ImageStudioViewProps {
     prompt: string;
     style: ImageStylePreset;
     aspect: '16:9' | '1:1' | '3:4';
+    sourceMode: ImageSourceMode;
   }) => Promise<void>;
+  onSaveCandidateToLibrary: (candidate: VisualCandidate, prompt: string, style: ImageStylePreset) => Promise<void>;
   onUploadAsset: (file: File) => Promise<void>;
   onDeleteAsset: (id: string) => void;
   onSetAsProjectCover: (asset: MediaAsset) => void;
@@ -22,12 +28,12 @@ interface ImageStudioViewProps {
 }
 
 const STYLE_OPTIONS: Array<{ id: ImageStylePreset; label: string; desc: string }> = [
-  { id: 'editorial', label: '✦ Editorial Moderno', desc: 'Gradientes da marca e geometria limpa' },
-  { id: 'scientific', label: '⚕ Científico & Atlas', desc: 'Diagramas técnicos e azul profundo' },
-  { id: 'watercolor', label: '◈ Aquarela Ilustrada', desc: 'Ideal para contos e livros infantis' },
-  { id: 'isometric', label: '▥ 3D Isométrico', desc: 'Negócios, cursos e tecnologia' },
+  { id: 'scientific', label: '⚕ Atlas Científico Real', desc: 'Anatomia, biologia, mapas e diagramas fiéis' },
+  { id: 'editorial', label: '✦ Editorial Moderno', desc: 'Ilustração limpa para livros e cursos' },
+  { id: 'watercolor', label: '◈ Aquarela Ilustrada', desc: 'Contos, fábulas e livros infantis' },
+  { id: 'isometric', label: '▥ 3D Isométrico', desc: 'Negócios, sistemas e tecnologia' },
   { id: 'minimal', label: '▦ Minimalista Vetorial', desc: 'Planners, agendas e slides limpos' },
-  { id: 'cinematic', label: '✺ Capa Cinematográfica', desc: 'Contraste dramático e luz dourada' },
+  { id: 'cinematic', label: '✺ Capa Cinematográfica', desc: 'Fotografia dramática em alta definição' },
 ];
 
 export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
@@ -35,18 +41,22 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
   activeProject,
   brandKit,
   onGenerateImage,
+  onSaveCandidateToLibrary,
   onUploadAsset,
   onDeleteAsset,
   onSetAsProjectCover,
   onInsertIntoActiveSection,
 }) => {
   const [prompt, setPrompt] = useState(
-    activeProject ? `Ilustração para ${activeProject.title}` : ''
+    activeProject ? `${activeProject.title}` : 'Anatomia do coração humano e circulação'
   );
   const [style, setStyle] = useState<ImageStylePreset>('editorial');
+  const [sourceMode, setSourceMode] = useState<ImageSourceMode>('auto');
   const [aspect, setAspect] = useState<'16:9' | '1:1' | '3:4'>('16:9');
   const [filterKind, setFilterKind] = useState<'all' | 'image' | 'audio'>('all');
   const [busy, setBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [candidates, setCandidates] = useState<VisualCandidate[]>([]);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   const handleGenerate = async (e: React.FormEvent) => {
@@ -54,9 +64,25 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
     if (!prompt.trim() || busy) return;
     setBusy(true);
     try {
-      await onGenerateImage({ prompt: prompt.trim(), style, aspect });
+      await onGenerateImage({ prompt: prompt.trim(), style, aspect, sourceMode });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSearchAlternatives = async () => {
+    if (!prompt.trim() || searching) return;
+    setSearching(true);
+    try {
+      const results = await searchVisualCandidatesViaApi({
+        prompt: prompt.trim(),
+        department: activeProject?.department || '',
+        style,
+        aspect,
+      });
+      setCandidates(results);
+    } finally {
+      setSearching(false);
     }
   };
 
@@ -68,10 +94,10 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
     <div className="library-view">
       <div className="library-header">
         <div>
-          <span className="modal-kicker">✺ ESTÚDIO VISUAL IA & BIBLIOTECA DE MÍDIA</span>
-          <h1>Geração de Imagens, Capas & Galeria</h1>
+          <span className="modal-kicker">✺ MOTOR VISUAL DE PRECISÃO · ATLAS REAL + IA NEURAL</span>
+          <h1>Geração de Imagens, Diagramas Reais & Capas</h1>
           <p>
-            Crie artes sincronizadas com seu Kit de Marca ({brandKit.brandName}) ou envie arquivos e insira direto nos capítulos e slides.
+            Combina o <b>Atlas Científico Real (Wikimedia Commons)</b> para anatomia/ciências/mapas sem erros e a <b>IA Generativa Neural</b> para cenas, capas e histórias.
           </p>
         </div>
         <div className="library-actions">
@@ -98,17 +124,30 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
 
       {/* Generator Studio Card */}
       <form onSubmit={handleGenerate} className="studio-generator-card">
-        <div className="wizard-grid-2">
-          <label className="field-label">
-            Descreva a cena, diagrama ou capa que deseja gerar
+        <div className="wizard-grid-3">
+          <label className="field-label" style={{ gridColumn: 'span 1' }}>
+            Tema, Órgão, Mapa ou Cena
             <input
               type="text"
               className="field-input"
-              placeholder="Ex.: Sistema solar com órbitas luminosas em estilo infográfico..."
+              placeholder="Ex.: Coração humano, Esqueleto, Sistema Solar, Floresta encantada..."
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               required
             />
+          </label>
+
+          <label className="field-label">
+            Motor de Precisão Visual
+            <select
+              className="field-input"
+              value={sourceMode}
+              onChange={(e) => setSourceMode(e.target.value as ImageSourceMode)}
+            >
+              <option value="auto">🎯 Automático Inteligente (Atlas p/ Ciência · IA p/ Arte)</option>
+              <option value="atlas">⚕ Atlas Científico & Fotos Reais (Wikimedia HD)</option>
+              <option value="ai">🎨 IA Generativa Neural (Flux / DALL-E / Imagen)</option>
+            </select>
           </label>
 
           <label className="field-label">
@@ -118,7 +157,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
               value={aspect}
               onChange={(e) => setAspect(e.target.value as '16:9' | '1:1' | '3:4')}
             >
-              <option value="16:9">16:9 · Slide Panorâmico / Banner de Capítulo</option>
+              <option value="16:9">16:9 · Slide / Prancha de Capítulo</option>
               <option value="3:4">3:4 · Capa Vertical de Livro / E-book</option>
               <option value="1:1">1:1 · Quadrado / Card Visual</option>
             </select>
@@ -131,7 +170,10 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
               key={st.id}
               type="button"
               className={`provider-choice ${style === st.id ? 'selected' : ''}`}
-              onClick={() => setStyle(st.id)}
+              onClick={() => {
+                setStyle(st.id);
+                if (st.id === 'scientific') setSourceMode('atlas');
+              }}
             >
               <b>{st.label}</b>
               <small>{st.desc}</small>
@@ -141,26 +183,67 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
 
         <div className="generator-footer-row">
           <small className="muted-hint">
-            Paleta ativa do Kit de Marca:{' '}
-            <span className="inline-color-dot" style={{ background: brandKit.primaryColor }} />{' '}
-            <span className="inline-color-dot" style={{ background: brandKit.secondaryColor }} />{' '}
+            Marca ativa: <b>{brandKit.brandName}</b>{' '}
             {activeProject && (
               <>
                 · Projeto alvo: <b>{activeProject.title}</b>
               </>
             )}
           </small>
-          <button type="submit" className="generate" disabled={busy}>
-            {busy ? '✦ Renderizando arte IA...' : '🎨 Gerar Ilustração / Capa'}
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={searching}
+              onClick={() => void handleSearchAlternatives()}
+            >
+              {searching ? '🔍 Buscando opções...' : '🔍 Ver 6 Opções Reais (Atlas + IA)'}
+            </button>
+            <button type="submit" className="generate" disabled={busy}>
+              {busy ? '✦ Obtendo imagem...' : '🎨 Gerar & Salvar na Biblioteca'}
+            </button>
+          </div>
         </div>
+
+        {candidates.length > 0 && (
+          <div className="candidates-panel">
+            <div className="outline-preview-head">
+              <b>Clique na opção desejada para salvar na Biblioteca (Diagramas Reais + IA):</b>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setCandidates([])}
+              >
+                Ocultar opções
+              </button>
+            </div>
+            <div className="candidates-picker-grid">
+              {candidates.map((cand) => (
+                <button
+                  key={cand.id}
+                  type="button"
+                  className="candidate-pick-card"
+                  onClick={() => void onSaveCandidateToLibrary(cand, prompt, style)}
+                >
+                  <SmartImage
+                    src={cand.url}
+                    alt={cand.title}
+                    containMode={cand.isDiagram}
+                  />
+                  <span className="candidate-badge">{cand.badge}</span>
+                  <small>{cand.title}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </form>
 
       {/* Media Gallery */}
       <div className="section-head">
         <div>
           <h2>Biblioteca Salva no Banco ({filtered.length})</h2>
-          <p>Todas as criações visuais e narrações geradas ficam disponíveis para reutilizar.</p>
+          <p>Diagramas científicos verificados, ilustrações IA e narrações prontos para uso.</p>
         </div>
         <div className="filter-pills">
           <button
@@ -192,8 +275,15 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
           <article key={asset.id} className="media-card">
             {asset.kind === 'image' ? (
               <div className="media-thumb-wrap">
-                <img src={asset.dataUrl} alt={asset.title} loading="lazy" />
-                <span className="media-style-badge">{asset.style}</span>
+                <SmartImage
+                  src={asset.dataUrl}
+                  backupSrc={asset.backupUrl}
+                  alt={asset.title}
+                  containMode={Boolean(asset.isDiagram || asset.style === 'scientific')}
+                />
+                <span className="media-style-badge">
+                  {asset.sourceLabel || asset.style}
+                </span>
               </div>
             ) : (
               <div className="media-audio-wrap">
@@ -229,11 +319,13 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({
                 )}
                 <a
                   href={asset.dataUrl}
+                  target="_blank"
+                  rel="noreferrer"
                   download={`${asset.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.${
-                    asset.kind === 'audio' ? 'mp3' : asset.mimeType.includes('svg') ? 'svg' : 'png'
+                    asset.kind === 'audio' ? 'mp3' : 'png'
                   }`}
                   className="mini-icon-link"
-                  title="Baixar arquivo"
+                  title="Abrir / Baixar arquivo"
                 >
                   ↓
                 </a>

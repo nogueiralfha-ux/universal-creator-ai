@@ -222,7 +222,9 @@ export const INITIAL_PROJECTS: Project[] = [
     language: 'pt-BR',
     badge: '03 capítulos',
     coverTheme: 'midnight',
-    updatedAt: 'Hoje · Exemplo editável',
+    coverImageUrl:
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Diagram_of_the_human_heart_%28cropped%29_pt.svg/1280px-Diagram_of_the_human_heart_%28cropped%29_pt.svg.png',
+    updatedAt: 'Hoje · Atlas Ilustrado Real',
     isDemo: true,
     sections: [
       {
@@ -242,6 +244,19 @@ export const INITIAL_PROJECTS: Project[] = [
             type: 'paragraph',
             content:
               'O corpo humano funciona como uma obra de engenharia biológica integrada. Com 206 ossos no indivíduo adulto, o sistema esquelético oferece sustentação mecânica, proteção a órgãos nobres, reserva mineral de cálcio e fósforo e atuação conjunta com a musculatura.',
+          },
+          {
+            id: 'b-anat-img-1',
+            type: 'image',
+            title: 'Prancha Anatômica · Sistema Esquelético Humano',
+            content: 'Visão anterior completa do esqueleto axial e apendicular humano (Atlas Científico Real).',
+            imageUrl:
+              'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Human_skeleton_front_en.svg/1280px-Human_skeleton_front_en.svg.png',
+            imagePrompt: 'Esqueleto humano completo visão anterior anatomia',
+            imageStyle: 'scientific',
+            imageSourceMode: 'atlas',
+            imageIsDiagram: true,
+            imageSourceLabel: 'Atlas Científico Real (Wikimedia)',
           },
           {
             id: 'b-anat-3',
@@ -305,6 +320,19 @@ export const INITIAL_PROJECTS: Project[] = [
               'Localizado no mediastino médio, o coração impulsiona cerca de 5 litros de sangue por minuto em repouso. O lado direito direciona sangue venoso aos pulmões para hematose, enquanto o lado esquerdo distribui sangue oxigenado sob alta pressão para todos os tecidos.',
           },
           {
+            id: 'b-anat-img-2',
+            type: 'image',
+            title: 'Diagrama Anatômico em Português · Coração Humano',
+            content: 'Anatomia interna do coração humano com átrios, ventrículos, valvas, aorta e artéria pulmonar.',
+            imageUrl:
+              'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Diagram_of_the_human_heart_%28cropped%29_pt.svg/1280px-Diagram_of_the_human_heart_%28cropped%29_pt.svg.png',
+            imagePrompt: 'Diagrama do coração humano sistema cardiovascular',
+            imageStyle: 'scientific',
+            imageSourceMode: 'atlas',
+            imageIsDiagram: true,
+            imageSourceLabel: 'Atlas Científico Real (Português)',
+          },
+          {
             id: 'b-anat-9',
             type: 'slide',
             title: 'Prancha Visual 02 · Ciclo Cardíaco (Sístole e Diástole)',
@@ -330,6 +358,19 @@ export const INITIAL_PROJECTS: Project[] = [
             type: 'paragraph',
             content:
               'O sistema nervoso central processa estímulos internos e ambientais em milissegundos por meio de sinais eletroquímicos. A comunicação sináptica mediada por neurotransmissores sustenta a memória, a coordenação motora fina e a homeostase.',
+          },
+          {
+            id: 'b-anat-img-3',
+            type: 'image',
+            title: 'Prancha Anatômica · Lobos Cerebrais e Encéfalo',
+            content: 'Divisão anatômica dos lobos frontal, parietal, temporal, occipital e cerebelo.',
+            imageUrl:
+              'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Diagram_showing_the_lobes_of_the_brain_CRUK_308.svg/1280px-Diagram_showing_the_lobes_of_the_brain_CRUK_308.svg.png',
+            imagePrompt: 'Lobos cerebrais encéfalo sistema nervoso central',
+            imageStyle: 'scientific',
+            imageSourceMode: 'atlas',
+            imageIsDiagram: true,
+            imageSourceLabel: 'Atlas Científico Real (Wikimedia)',
           },
           {
             id: 'b-anat-12',

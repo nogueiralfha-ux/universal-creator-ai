@@ -25,6 +25,16 @@ export type BlockType =
   | 'image'
   | 'dialogue';
 
+export type ImageSourceMode = 'auto' | 'atlas' | 'ai';
+
+export interface VisualCandidate {
+  id: string;
+  url: string;
+  title: string;
+  badge: string;
+  isDiagram: boolean;
+}
+
 export interface ContentBlock {
   id: string;
   type: BlockType;
@@ -37,10 +47,14 @@ export interface ContentBlock {
   correctIndex?: number;
   explanation?: string;
   slideVisualHint?: string;
-  // AI Image block fields
+  // AI / Atlas Image block fields
   imageUrl?: string;
+  imageBackupUrl?: string;
   imagePrompt?: string;
   imageStyle?: ImageStylePreset;
+  imageSourceMode?: ImageSourceMode;
+  imageIsDiagram?: boolean;
+  imageSourceLabel?: string;
   // Character Dialogue block fields
   characterId?: string;
   characterName?: string;
@@ -93,6 +107,9 @@ export interface MediaAsset {
   kind: 'image' | 'audio';
   mimeType: string;
   dataUrl: string;
+  backupUrl?: string;
+  isDiagram?: boolean;
+  sourceLabel?: string;
   createdAt: string;
 }
 

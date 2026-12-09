@@ -1,16 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { uid } from '../services/aiEngine';
+import { searchVisualCandidatesViaApi } from '../services/apiClient';
 import {
   BlockType,
   BrandKit,
   Character,
   ContentBlock,
   EditorTab,
+  ImageSourceMode,
   ImageStylePreset,
   MediaAsset,
   Project,
   ProjectSection,
+  VisualCandidate,
 } from '../types/studio';
+import { SmartImage } from './SmartImage';
 import {
   extractSectionNarrationItems,
   speakSingleText,
@@ -31,8 +35,11 @@ interface StructuredEditorProps {
   onUpdateProject: (updated: Project) => void;
   onGenerateAiImage: (params: {
     prompt: string;
+    department?: string;
     style: ImageStylePreset;
     aspect: '16:9' | '1:1' | '3:4';
+    sourceMode?: ImageSourceMode;
+    saveToLibrary?: boolean;
   }) => Promise<MediaAsset>;
   onBackHome: () => void;
   onNotify: (msg: string) => void;
@@ -69,6 +76,8 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
 
   const [generatingCover, setGeneratingCover] = useState(false);
   const [generatingBlockId, setGeneratingBlockId] = useState<string | null>(null);
+  const [candidatesByBlock, setCandidatesByBlock] = useState<Record<string, VisualCandidate[]>>({});
+  const [searchingBlockId, setSearchingBlockId] = useState<string | null>(null);
 
   // Embedded Audiobook Chapter Narrator state
   const [isNarrating, setIsNarrating] = useState(false);
@@ -146,12 +155,14 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
         ? 'watercolor'
         : 'cinematic';
       const asset = await onGenerateAiImage({
-        prompt: `${project.title} — ${project.department}`,
+        prompt: `${project.title}`,
+        department: project.department,
         style: styleGuess,
         aspect: '16:9',
+        sourceMode: 'auto',
       });
       updateProjectMeta({ coverImageUrl: asset.dataUrl });
-      onNotify('Capa artística gerada com IA e aplicada ao projeto!');
+      onNotify('Capa atualizada com imagem real precisa!');
     } finally {
       setGeneratingCover(false);
     }
@@ -220,14 +231,23 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
   const addBlock = async (type: BlockType) => {
     if (type === 'image') {
       const blockId = uid('blk');
-      const promptText = `${currentSection.title} (${project.title})`;
+      const cleanSec = currentSection.title.replace(/^[^·]+·\s*/, '');
+      const promptText = `${cleanSec} — ${project.title}`;
+      const defaultStyle: ImageStylePreset =
+        project.department.includes('Ciências') || project.department.includes('Mapas')
+          ? 'scientific'
+          : project.department.includes('Histórias')
+          ? 'watercolor'
+          : 'editorial';
+
       const placeholderBlock: ContentBlock = {
         id: blockId,
         type: 'image',
-        title: `Ilustração · ${currentSection.title}`,
-        content: `Representação visual didática de ${currentSection.title}`,
+        title: `Ilustração · ${cleanSec}`,
+        content: `Representação visual de ${cleanSec}`,
         imagePrompt: promptText,
-        imageStyle: 'editorial',
+        imageStyle: defaultStyle,
+        imageSourceMode: 'auto',
         imageUrl: '',
       };
       const nextBlocks = [...currentSection.blocks, placeholderBlock];
@@ -236,15 +256,25 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
       try {
         const asset = await onGenerateAiImage({
           prompt: promptText,
-          style: 'editorial',
+          department: project.department,
+          style: defaultStyle,
           aspect: '16:9',
+          sourceMode: 'auto',
         });
         updateSection(safeIdx, {
           blocks: nextBlocks.map((b) =>
-            b.id === blockId ? { ...b, imageUrl: asset.dataUrl } : b
+            b.id === blockId
+              ? {
+                  ...b,
+                  imageUrl: asset.dataUrl,
+                  imageBackupUrl: asset.backupUrl,
+                  imageIsDiagram: asset.isDiagram,
+                  imageSourceLabel: asset.sourceLabel,
+                }
+              : b
           ),
         });
-        onNotify('Ilustração IA gerada e inserida no capítulo!');
+        onNotify('Imagem precisa obtida e inserida no capítulo!');
       } finally {
         setGeneratingBlockId(null);
       }
@@ -337,13 +367,35 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
     try {
       const asset = await onGenerateAiImage({
         prompt: blk.imagePrompt || blk.title || currentSection.title,
+        department: project.department,
+        style: blk.imageStyle || 'editorial',
+        aspect: '16:9',
+        sourceMode: blk.imageSourceMode || 'auto',
+      });
+      updateBlock(blk.id, {
+        imageUrl: asset.dataUrl,
+        imageBackupUrl: asset.backupUrl,
+        imageIsDiagram: asset.isDiagram,
+        imageSourceLabel: asset.sourceLabel,
+      });
+      onNotify(`Imagem atualizada (${asset.sourceLabel || 'Motor Visual'})!`);
+    } finally {
+      setGeneratingBlockId(null);
+    }
+  };
+
+  const loadCandidatesForBlock = async (blk: ContentBlock) => {
+    setSearchingBlockId(blk.id);
+    try {
+      const list = await searchVisualCandidatesViaApi({
+        prompt: blk.imagePrompt || blk.title || currentSection.title,
+        department: project.department,
         style: blk.imageStyle || 'editorial',
         aspect: '16:9',
       });
-      updateBlock(blk.id, { imageUrl: asset.dataUrl });
-      onNotify('Arte do bloco regerada com sucesso!');
+      setCandidatesByBlock((prev) => ({ ...prev, [blk.id]: list }));
     } finally {
-      setGeneratingBlockId(null);
+      setSearchingBlockId(null);
     }
   };
 
@@ -754,15 +806,25 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
 
                   {blk.type === 'image' && (
                     <div className="ai-image-block">
+                      <div className="image-source-topbar">
+                        <span className="image-source-tag">
+                          {blk.imageSourceLabel ||
+                            (blk.imageIsDiagram ? '⚕ Atlas Científico Real' : '🎨 Ilustração Visual')}
+                        </span>
+                      </div>
                       {blk.imageUrl ? (
-                        <img
+                        <SmartImage
                           src={blk.imageUrl}
-                          alt={blk.title || 'Ilustração IA'}
+                          backupSrc={blk.imageBackupUrl}
+                          alt={blk.title || blk.content || 'Ilustração do Capítulo'}
                           className="block-rendered-img"
+                          containMode={Boolean(
+                            blk.imageIsDiagram || blk.imageStyle === 'scientific'
+                          )}
                         />
                       ) : (
                         <div className="image-loading-placeholder">
-                          ✦ Renderizando ilustração IA...
+                          ✦ Obtendo imagem precisa em alta definição...
                         </div>
                       )}
                       <input
@@ -777,11 +839,25 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
                           type="text"
                           className="field-input"
                           value={blk.imagePrompt || ''}
-                          placeholder="Prompt visual da arte IA..."
+                          placeholder="Descreva o órgão, mapa, diagrama ou cena..."
                           onChange={(e) =>
                             updateBlock(blk.id, { imagePrompt: e.target.value })
                           }
                         />
+                        <select
+                          className="field-input"
+                          value={blk.imageSourceMode || 'auto'}
+                          onChange={(e) =>
+                            updateBlock(blk.id, {
+                              imageSourceMode: e.target.value as ImageSourceMode,
+                            })
+                          }
+                          title="Fonte de precisão visual"
+                        >
+                          <option value="auto">🎯 Auto (Atlas/IA)</option>
+                          <option value="atlas">⚕ Atlas & Fotos Reais</option>
+                          <option value="ai">🎨 IA Generativa</option>
+                        </select>
                         <select
                           className="field-input"
                           value={blk.imageStyle || 'editorial'}
@@ -791,8 +867,8 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
                             })
                           }
                         >
-                          <option value="editorial">Editorial</option>
                           <option value="scientific">Científico</option>
+                          <option value="editorial">Editorial</option>
                           <option value="watercolor">Aquarela</option>
                           <option value="isometric">3D Isométrico</option>
                           <option value="minimal">Minimalista</option>
@@ -804,9 +880,64 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
                           disabled={generatingBlockId === blk.id}
                           onClick={() => void regenerateBlockImage(blk)}
                         >
-                          {generatingBlockId === blk.id ? 'Gerando...' : '↻ Regerar Arte'}
+                          {generatingBlockId === blk.id ? 'Buscando...' : '↻ Atualizar'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary mini-pill"
+                          disabled={searchingBlockId === blk.id}
+                          onClick={() => void loadCandidatesForBlock(blk)}
+                        >
+                          {searchingBlockId === blk.id ? '🔍...' : '🔍 6 opções'}
                         </button>
                       </div>
+
+                      {(candidatesByBlock[blk.id] || []).length > 0 && (
+                        <div className="candidates-panel inline-candidates no-print">
+                          <div className="outline-preview-head">
+                            <b>Escolha a imagem exata (Diagramas Reais + IA):</b>
+                            <button
+                              type="button"
+                              className="link-btn"
+                              onClick={() =>
+                                setCandidatesByBlock((prev) => ({ ...prev, [blk.id]: [] }))
+                              }
+                            >
+                              Fechar
+                            </button>
+                          </div>
+                          <div className="candidates-picker-grid">
+                            {candidatesByBlock[blk.id].map((cand) => (
+                              <button
+                                key={cand.id}
+                                type="button"
+                                className="candidate-pick-card"
+                                onClick={() => {
+                                  updateBlock(blk.id, {
+                                    imageUrl: cand.url,
+                                    imageIsDiagram: cand.isDiagram,
+                                    imageSourceLabel: cand.badge,
+                                    content: cand.title,
+                                  });
+                                  setCandidatesByBlock((prev) => ({
+                                    ...prev,
+                                    [blk.id]: [],
+                                  }));
+                                  onNotify('Imagem substituída com sucesso!');
+                                }}
+                              >
+                                <SmartImage
+                                  src={cand.url}
+                                  alt={cand.title}
+                                  containMode={cand.isDiagram}
+                                />
+                                <span className="candidate-badge">{cand.badge}</span>
+                                <small>{cand.title}</small>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 

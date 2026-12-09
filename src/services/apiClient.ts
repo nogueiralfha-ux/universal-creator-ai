@@ -2,11 +2,13 @@ import {
   AIProviderType,
   BrandKit,
   Character,
+  ImageSourceMode,
   ImageStylePreset,
   MediaAsset,
   Project,
   ServerEngineStatus,
   UserAccount,
+  VisualCandidate,
 } from '../types/studio';
 
 export interface BootstrapPayload {
@@ -18,7 +20,6 @@ export interface BootstrapPayload {
   engineStatus: ServerEngineStatus;
 }
 
-// Offline client-side artistic SVG fallback so image generation even works without backend
 export function buildClientFallbackSvg(
   prompt: string,
   style: ImageStylePreset = 'editorial',
@@ -116,12 +117,20 @@ export async function saveBrandKitToDb(brandKit: BrandKit): Promise<boolean> {
 
 export async function generateImageViaApi(params: {
   prompt: string;
+  department?: string;
   style: ImageStylePreset;
   aspect?: '16:9' | '1:1' | '3:4';
+  sourceMode?: ImageSourceMode;
   isAvatar?: boolean;
   saveToLibrary?: boolean;
   brandKit?: BrandKit | null;
-}): Promise<{ asset: MediaAsset; usedEngine: string }> {
+}): Promise<{
+  asset: MediaAsset;
+  usedEngine: string;
+  sourceLabel?: string;
+  isDiagram?: boolean;
+  backupUrl?: string;
+}> {
   try {
     const res = await fetch('/api/ai/generate-image', {
       method: 'POST',
@@ -136,25 +145,57 @@ export async function generateImageViaApi(params: {
     // fallback below
   }
 
+  // Offline/client direct Flux URL + SVG backup
+  const fluxUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
+    `${params.prompt}, clean high quality illustration, no text, no watermark`
+  )}?width=1024&height=576&model=flux&nologo=true`;
+
   const fallbackUrl = buildClientFallbackSvg(
     params.prompt,
     params.style,
     params.brandKit?.primaryColor,
     params.brandKit?.secondaryColor
   );
+
   return {
-    usedEngine: 'client-fallback',
+    usedEngine: 'client-flux',
+    sourceLabel: 'IA Generativa',
+    backupUrl: fallbackUrl,
     asset: {
       id: `med-${Date.now()}`,
       title: params.prompt.slice(0, 42),
       prompt: params.prompt,
       style: params.style,
       kind: 'image',
-      mimeType: 'image/svg+xml',
-      dataUrl: fallbackUrl,
+      mimeType: 'image/jpeg',
+      dataUrl: navigator.onLine ? fluxUrl : fallbackUrl,
+      backupUrl: fallbackUrl,
       createdAt: new Date().toISOString(),
     },
   };
+}
+
+export async function searchVisualCandidatesViaApi(params: {
+  prompt: string;
+  department?: string;
+  style?: ImageStylePreset;
+  aspect?: '16:9' | '1:1' | '3:4';
+}): Promise<VisualCandidate[]> {
+  try {
+    const res = await fetch('/api/ai/search-images', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(params),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.candidates)) return data.candidates as VisualCandidate[];
+    }
+  } catch {
+    // ignore
+  }
+  return [];
 }
 
 export async function uploadMediaToDb(params: {

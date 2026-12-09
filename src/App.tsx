@@ -47,16 +47,18 @@ import {
   CreationMode,
   EditorTab,
   GenerationBlueprint,
+  ImageSourceMode,
   ImageStylePreset,
   MediaAsset,
   NavSection,
   Project,
   ProjectFormat,
   UserAccount,
+  VisualCandidate,
 } from './types/studio';
 import { speakSingleText } from './utils/ambientAudio';
 
-const PROJECTS_STORAGE_KEY = 'ucai_projects_v1';
+const PROJECTS_STORAGE_KEY = 'ucai_projects_v2';
 
 const DEFAULT_BRAND_KIT: BrandKit = {
   brandName: 'Universal Creator Press',
@@ -167,8 +169,15 @@ export const App: React.FC = () => {
     }));
 
     if (payload.projects.length > 0) {
-      setProjects(payload.projects);
-      setActiveProjectId(payload.projects[0].id);
+      const upgraded = payload.projects.map((p) => {
+        if (p.isDemo && !p.coverImageUrl) {
+          const freshDemo = INITIAL_PROJECTS.find((d) => d.id === p.id);
+          if (freshDemo) return freshDemo;
+        }
+        return p;
+      });
+      setProjects(upgraded);
+      setActiveProjectId(upgraded[0].id);
     } else {
       // First run for this SQLite user: seed existing local projects into SQLite
       await syncProjectsToDb(projects);
@@ -260,21 +269,71 @@ export const App: React.FC = () => {
         engineSettings
       );
 
-      // Generate an automatic AI cover illustration for every new project!
-      const coverResult = await generateImageViaApi({
-        prompt: `${project.title} — ${project.department}`,
-        style: project.department.includes('Ciências')
+      // Auto-illustrate BOTH the Project Cover AND every single Chapter/Module in parallel!
+      const autoStyle: ImageStylePreset =
+        project.department.includes('Ciências') || project.department.includes('Mapas')
           ? 'scientific'
           : project.department.includes('Histórias')
           ? 'watercolor'
-          : 'editorial',
-        aspect: '16:9',
-        brandKit,
+          : 'editorial';
+
+      const [coverResult, ...sectionVisuals] = await Promise.all([
+        generateImageViaApi({
+          prompt: `${project.title}`,
+          department: project.department,
+          style: autoStyle,
+          aspect: '16:9',
+          sourceMode: 'auto',
+          saveToLibrary: true,
+          brandKit,
+        }),
+        ...project.sections.map((sec) => {
+          const cleanSecTopic = sec.title
+            .replace(/^[^·]+·\s*/, '')
+            .replace(/^Fundamentos e Visão Geral:\s*/i, '');
+          return generateImageViaApi({
+            prompt: `${cleanSecTopic} (${project.title})`,
+            department: project.department,
+            style: autoStyle,
+            aspect: '16:9',
+            sourceMode: 'auto',
+            saveToLibrary: false,
+            brandKit,
+          });
+        }),
+      ]);
+
+      const illustratedSections = project.sections.map((sec, idx) => {
+        const vis = sectionVisuals[idx];
+        if (!vis) return sec;
+        const cleanSecTopic = sec.title.replace(/^[^·]+·\s*/, '');
+        const imgBlock: ContentBlock = {
+          id: uid('blk'),
+          type: 'image',
+          title: `Ilustração · ${cleanSecTopic}`,
+          content: `${vis.asset.title} — ${vis.sourceLabel || 'Ilustração verificada'}`,
+          imageUrl: vis.asset.dataUrl,
+          imageBackupUrl: vis.backupUrl || vis.asset.backupUrl,
+          imagePrompt: `${cleanSecTopic} (${project.title})`,
+          imageStyle: autoStyle,
+          imageSourceMode: 'auto',
+          imageIsDiagram: vis.isDiagram ?? vis.asset.isDiagram,
+          imageSourceLabel: vis.sourceLabel || vis.asset.sourceLabel,
+        };
+        // Insert right after initial heading + opening paragraph
+        const insertAt = Math.min(2, sec.blocks.length);
+        const nextBlocks = [...sec.blocks];
+        nextBlocks.splice(insertAt, 0, imgBlock);
+        return {
+          ...sec,
+          blocks: nextBlocks,
+        };
       });
 
       const finalProject: Project = {
         ...project,
         coverImageUrl: coverResult.asset.dataUrl,
+        sections: illustratedSections,
       };
 
       setMediaAssets((prev) => [coverResult.asset, ...prev]);
@@ -362,12 +421,46 @@ export const App: React.FC = () => {
   // AI Image Studio Handlers
   const handleGenerateStudioImage = async (params: {
     prompt: string;
+    department?: string;
     style: ImageStylePreset;
     aspect: '16:9' | '1:1' | '3:4';
+    sourceMode?: ImageSourceMode;
+    saveToLibrary?: boolean;
   }): Promise<MediaAsset> => {
     const { asset } = await generateImageViaApi({ ...params, brandKit });
-    setMediaAssets((prev) => [asset, ...prev.filter((m) => m.id !== asset.id)]);
+    if (params.saveToLibrary !== false) {
+      setMediaAssets((prev) => [asset, ...prev.filter((m) => m.id !== asset.id)]);
+    }
     return asset;
+  };
+
+  const handleSaveCandidateToLibrary = async (
+    cand: VisualCandidate,
+    candPrompt: string,
+    candStyle: ImageStylePreset
+  ) => {
+    const saved = await uploadMediaToDb({
+      title: cand.title,
+      prompt: candPrompt,
+      style: candStyle,
+      kind: 'image',
+      mimeType: 'image/png',
+      dataUrl: cand.url,
+    });
+    const finalAsset: MediaAsset = saved || {
+      id: uid('med'),
+      title: cand.title,
+      prompt: candPrompt,
+      style: candStyle,
+      kind: 'image',
+      mimeType: 'image/png',
+      dataUrl: cand.url,
+      isDiagram: cand.isDiagram,
+      sourceLabel: cand.badge,
+      createdAt: new Date().toISOString(),
+    };
+    setMediaAssets((prev) => [finalAsset, ...prev]);
+    notify(`"${cand.title}" salvo na Biblioteca!`);
   };
 
   const handleUploadMediaFile = async (file: File) => {
@@ -672,9 +765,13 @@ export const App: React.FC = () => {
             activeProject={activeProject}
             brandKit={brandKit}
             onGenerateImage={async (params) => {
-              await handleGenerateStudioImage(params);
-              notify('Nova arte IA gerada e salva na Biblioteca SQLite!');
+              await handleGenerateStudioImage({
+                ...params,
+                department: activeProject?.department,
+              });
+              notify('Imagem obtida com precisão e salva na Biblioteca!');
             }}
+            onSaveCandidateToLibrary={handleSaveCandidateToLibrary}
             onUploadAsset={handleUploadMediaFile}
             onDeleteAsset={async (id) => {
               await deleteMediaFromDb(id);
