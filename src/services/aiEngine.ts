@@ -128,9 +128,11 @@ export function extractCleanTopic(prompt: string): string {
     .replace(/^(quero criar|crie|elabore|desenvolva|gere|faça|produza)\s+/i, '')
     .replace(/^(um|uma)\s+(material\s+para\s+o\s+departamento\s+[^.]+?\.\s*)?/i, '')
     .replace(
-      /^(livro|e-book|ebook|curso|apostila|apresentação|agenda|planner|história|material|guia)\s+(completo|completa|prático|prática|elegante|didático|didática|sobre|de|para)?\s*/i,
+      /^(livro|e-book|ebook|curso|minicurso|apostila|apresentação|agenda|planner|história|conto|material|guia)\s+/i,
       ''
     )
+    .replace(/^(completo|completa|prático|prática|elegante|didático|didática|ilustrado|ilustrada)\s+/i, '')
+    .replace(/^(sobre|de|do|da|dos|das|para)\s+/i, '')
     .trim()
     .replace(/\.$/, '');
 
