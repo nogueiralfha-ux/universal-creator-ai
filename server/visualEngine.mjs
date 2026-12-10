@@ -423,3 +423,305 @@ export async function searchVisualCandidates({
 
   return candidates.slice(0, 6);
 }
+
+/**
+ * Domain-aware Smart Hotspot Generator:
+ * Generates accurate interactive pins (x%, y%, label, category, didactic explanation)
+ * for Anatomy, Science, Astronomy, Geography, Stories, Planners, Languages, and any custom topic!
+ */
+export async function generateSmartHotspots({
+  prompt = '',
+  sectionTitle = '',
+  department = '',
+  secrets = {},
+}) {
+  const combined = `${sectionTitle} ${prompt} ${department}`.toLowerCase();
+
+  // Optional Cloud LLM precision hotspot generation if Gemini or OpenAI key is configured
+  const hotspotSchemaPrompt = `Gere 4 pinos interativos didáticos em JSON puro {"hotspots":[{"x":45,"y":30,"label":"Nome curto","category":"Categoria","description":"Explicação clara em 1 ou 2 frases.","color":"purple"}]} (coordenadas x e y de 15 a 85) para uma imagem educacional sobre: "${sectionTitle || prompt}" (${department}).`;
+
+  if (secrets.provider === 'gemini' && secrets.gemini_key) {
+    try {
+      const model = secrets.gemini_model || 'gemini-2.5-flash';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(secrets.gemini_key)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(6500),
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: hotspotSchemaPrompt }] }],
+          generationConfig: { temperature: 0.5, responseMimeType: 'application/json' },
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+        if (Array.isArray(parsed.hotspots) && parsed.hotspots.length >= 2) {
+          return parsed.hotspots.map((h, i) => ({
+            id: `hs-${Date.now()}-${i}`,
+            x: Math.max(8, Math.min(92, Number(h.x) || 25 + i * 18)),
+            y: Math.max(10, Math.min(90, Number(h.y) || 30 + (i % 2) * 28)),
+            label: String(h.label || `Ponto ${i + 1}`),
+            category: String(h.category || 'Estrutura'),
+            description: String(h.description || ''),
+            color: ['purple', 'pink', 'teal', 'gold'][i % 4],
+          }));
+        }
+      }
+    } catch {
+      // fallback to deterministic domain templates below
+    }
+  }
+
+  // Domain-calibrated templates
+  if (/coração|cardíac|cardiovascular|circulat/.test(combined)) {
+    return [
+      {
+        id: `hs-heart-1`,
+        x: 52,
+        y: 19,
+        label: 'Arco da Aorta',
+        category: 'Circulação Sistêmica',
+        description: 'Maior artéria do corpo humano; recebe sangue oxigenado do ventrículo esquerdo e o distribui para todo o organismo.',
+        color: 'pink',
+      },
+      {
+        id: `hs-heart-2`,
+        x: 60,
+        y: 32,
+        label: 'Artéria Pulmonar',
+        category: 'Pequena Circulação',
+        description: 'Leva o sangue venoso do ventrículo direito diretamente aos pulmões para realizar a troca gasosa (hematose).',
+        color: 'purple',
+      },
+      {
+        id: `hs-heart-3`,
+        x: 34,
+        y: 47,
+        label: 'Átrio Direito',
+        category: 'Câmara Receptora',
+        description: 'Recebe o sangue pobre em oxigênio vindo do corpo através das veias cavas superior e inferior.',
+        color: 'teal',
+      },
+      {
+        id: `hs-heart-4`,
+        x: 63,
+        y: 66,
+        label: 'Ventrículo Esquerdo',
+        category: 'Bomba de Alta Pressão',
+        description: 'Possui parede muscular (miocárdio) espessa para impulsionar sangue arterial com força para todos os tecidos.',
+        color: 'gold',
+      },
+    ];
+  }
+
+  if (/esquelet|ósseo|ossos|arquitetura do corpo/.test(combined)) {
+    return [
+      {
+        id: `hs-skel-1`,
+        x: 50,
+        y: 9,
+        label: 'Crânio (Esqueleto Axial)',
+        category: 'Proteção Neural',
+        description: 'Conjunto de ossos planos e irregulares que protegem o encéfalo e abrigam os órgãos dos sentidos.',
+        color: 'purple',
+      },
+      {
+        id: `hs-skel-2`,
+        x: 50,
+        y: 26,
+        label: 'Caixa Torácica (Costelas e Esterno)',
+        category: 'Proteção Cardiopulmonar',
+        description: 'Protege coração e pulmões, além de participar ativamente da mecânica respiratória e hematopoiese.',
+        color: 'teal',
+      },
+      {
+        id: `hs-skel-3`,
+        x: 50,
+        y: 45,
+        label: 'Cintura Pélvica',
+        category: 'Sustentação & Eixo',
+        description: 'Conecta a coluna vertebral aos membros inferiores, distribuindo o peso corporal durante a locomoção.',
+        color: 'pink',
+      },
+      {
+        id: `hs-skel-4`,
+        x: 44,
+        y: 63,
+        label: 'Fêmur (Esqueleto Apendicular)',
+        category: 'Locomoção',
+        description: 'O osso mais longo, volumoso e resistente do corpo humano, essencial para marcha e equilíbrio.',
+        color: 'gold',
+      },
+    ];
+  }
+
+  if (/cérebro|nervoso|encéfalo|neurôn|lobos/.test(combined)) {
+    return [
+      {
+        id: `hs-brain-1`,
+        x: 31,
+        y: 38,
+        label: 'Lobo Frontal',
+        category: 'Comando Executivo',
+        description: 'Responsável pelo planejamento, raciocínio, tomada de decisão, fala articulada e controle motor voluntário.',
+        color: 'purple',
+      },
+      {
+        id: `hs-brain-2`,
+        x: 62,
+        y: 28,
+        label: 'Lobo Parietal',
+        category: 'Integração Sensorial',
+        description: 'Processa sensações de tato, temperatura, dor, pressão e percepção espacial do próprio corpo.',
+        color: 'teal',
+      },
+      {
+        id: `hs-brain-3`,
+        x: 81,
+        y: 51,
+        label: 'Lobo Occipital',
+        category: 'Córtex Visual',
+        description: 'Centro primário da visão, interpretando cores, movimento, profundidade e reconhecimento visual.',
+        color: 'pink',
+      },
+      {
+        id: `hs-brain-4`,
+        x: 71,
+        y: 73,
+        label: 'Cerebelo',
+        category: 'Coordenação & Equilíbrio',
+        description: 'Ajusta a precisão dos movimentos finos, postura corporal e aprendizagem motora.',
+        color: 'gold',
+      },
+    ];
+  }
+
+  if (/pulmão|pulmões|respiratóri|alvéolo/.test(combined)) {
+    return [
+      {
+        id: `hs-lung-1`,
+        x: 50,
+        y: 22,
+        label: 'Traqueia e Vias Aéreas',
+        category: 'Condução do Ar',
+        description: 'Tubo cartilaginoso que filtra, aquece e conduz o ar inspirado até a bifurcação dos brônquios.',
+        color: 'purple',
+      },
+      {
+        id: `hs-lung-2`,
+        x: 37,
+        y: 52,
+        label: 'Pulmão Direito (Três Lobos)',
+        category: 'Troca Gasosa',
+        description: 'Apresenta três lobos (superior, médio e inferior) onde milhões de alvéolos oxigenam o sangue.',
+        color: 'teal',
+      },
+      {
+        id: `hs-lung-3`,
+        x: 64,
+        y: 53,
+        label: 'Pulmão Esquerdo (Incisura Cardíaca)',
+        category: 'Anatomia Torácica',
+        description: 'Possui dois lobos e uma curvatura medial que acomoda o ápice do coração no mediastino.',
+        color: 'pink',
+      },
+      {
+        id: `hs-lung-4`,
+        x: 50,
+        y: 78,
+        label: 'Músculo Diafragma',
+        category: 'Motor Respiratório',
+        description: 'Principal músculo da respiração: contrai e desce na inspiração, expandindo o volume pulmonar.',
+        color: 'gold',
+      },
+    ];
+  }
+
+  if (/sistema solar|astronomia|planeta|galáxia|universo/.test(combined)) {
+    return [
+      {
+        id: `hs-astro-1`,
+        x: 20,
+        y: 50,
+        label: 'Estrela Central & Energia',
+        category: 'Núcleo Gravitacional',
+        description: 'Concentra a maior parte da massa do sistema e gera luz e calor por fusão termonuclear.',
+        color: 'gold',
+      },
+      {
+        id: `hs-astro-2`,
+        x: 42,
+        y: 46,
+        label: 'Planetas Rochosos Internos',
+        category: 'Zona Habitável',
+        description: 'Mundos telúricos de superfície sólida e maior densidade próximos à estrela central.',
+        color: 'teal',
+      },
+      {
+        id: `hs-astro-3`,
+        x: 66,
+        y: 52,
+        label: 'Gigantes Gasosos',
+        category: 'Sistema Externo',
+        description: 'Planetas massivos compostos principalmente de hidrogênio e hélio, cercados por anéis e dezenas de luas.',
+        color: 'purple',
+      },
+      {
+        id: `hs-astro-4`,
+        x: 84,
+        y: 35,
+        label: 'Órbitas & Espaço Profundo',
+        category: 'Dinâmica Orbital',
+        description: 'Região regida pelas leis de Kepler e pela gravitação universal.',
+        color: 'pink',
+      },
+    ];
+  }
+
+  // Universal smart pedagogical hotspots for ANY topic (Courses, Stories, Planners, Maps, Languages, etc.)
+  const cleanSubject = (sectionTitle || prompt || 'Tema Principal')
+    .replace(/^[^·]+·\s*/, '')
+    .slice(0, 42);
+
+  return [
+    {
+      id: `hs-gen-1-${Date.now()}`,
+      x: 28,
+      y: 34,
+      label: `Elemento Central · ${cleanSubject}`,
+      category: 'Conceito-Chave',
+      description: `Ponto focal que representa a ideia principal de "${cleanSubject}" trabalhada nesta seção.`,
+      color: 'purple',
+    },
+    {
+      id: `hs-gen-2-${Date.now()}`,
+      x: 66,
+      y: 32,
+      label: 'Contexto & Estrutura Visual',
+      category: 'Observação Guiada',
+      description: 'Observe como os elementos secundários se conectam ao tema central para formar o cenário completo.',
+      color: 'teal',
+    },
+    {
+      id: `hs-gen-3-${Date.now()}`,
+      x: 46,
+      y: 65,
+      label: 'Aplicação Prática',
+      category: 'Conexão Real',
+      description: `Relacione este detalhe visual com os exercícios e exemplos práticos apresentados sobre ${cleanSubject}.`,
+      color: 'pink',
+    },
+    {
+      id: `hs-gen-4-${Date.now()}`,
+      x: 76,
+      y: 68,
+      label: 'Síntese para Memorização',
+      category: 'Ancoragem Visual',
+      description: 'Associar conceitos a posições espaciais na imagem aumenta a retenção de longo prazo.',
+      color: 'gold',
+    },
+  ];
+}

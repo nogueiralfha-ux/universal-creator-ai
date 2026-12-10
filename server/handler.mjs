@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   buildFluxNeuralUrl,
+  generateSmartHotspots,
   resolveAccurateVisual,
   searchVisualCandidates,
 } from './visualEngine.mjs';
@@ -940,36 +941,43 @@ export async function handleApiRequest(req, res) {
     if (pathname === '/api/ai/generate-image' && method === 'POST') {
       const {
         prompt = 'Ilustração Editorial',
+        sectionTitle = '',
         department = '',
         style = 'editorial',
         aspect = '16:9',
         sourceMode = 'auto',
         isAvatar = false,
+        withHotspots = true,
         saveToLibrary = true,
       } = await readJsonBody(req);
 
       const secrets = getUserSecrets(user.id);
       const brand = store.get('brand_kits', user.id) || {};
 
-      const resolved = await resolveAccurateVisual({
-        prompt,
-        department,
-        style,
-        aspect,
-        sourceMode,
-        isAvatar,
-        secrets,
-        fallbackSvgFn: () =>
-          generateArtisticSvgDataUrl({
-            prompt,
-            style,
-            aspect,
-            isAvatar,
-            primaryColor: brand.primaryColor || '#7656ee',
-            secondaryColor: brand.secondaryColor || '#e943a7',
-            accentColor: brand.accentColor || '#42c6d4',
-          }),
-      });
+      const [resolved, hotspots] = await Promise.all([
+        resolveAccurateVisual({
+          prompt,
+          department,
+          style,
+          aspect,
+          sourceMode,
+          isAvatar,
+          secrets,
+          fallbackSvgFn: () =>
+            generateArtisticSvgDataUrl({
+              prompt,
+              style,
+              aspect,
+              isAvatar,
+              primaryColor: brand.primaryColor || '#7656ee',
+              secondaryColor: brand.secondaryColor || '#e943a7',
+              accentColor: brand.accentColor || '#42c6d4',
+            }),
+        }),
+        withHotspots && !isAvatar
+          ? generateSmartHotspots({ prompt, sectionTitle, department, secrets })
+          : Promise.resolve([]),
+      ]);
 
       const id = uid('med');
       const asset = {
@@ -983,6 +991,7 @@ export async function handleApiRequest(req, res) {
         backupUrl: resolved.backupUrl,
         isDiagram: resolved.isDiagram,
         sourceLabel: resolved.sourceLabel,
+        hotspots,
         createdAt: new Date().toISOString(),
       };
 
@@ -992,8 +1001,21 @@ export async function handleApiRequest(req, res) {
         sourceLabel: resolved.sourceLabel,
         isDiagram: resolved.isDiagram,
         backupUrl: resolved.backupUrl,
+        hotspots,
         asset,
       });
+    }
+
+    if (pathname === '/api/ai/generate-hotspots' && method === 'POST') {
+      const { prompt = '', sectionTitle = '', department = '' } = await readJsonBody(req);
+      const secrets = getUserSecrets(user.id);
+      const hotspots = await generateSmartHotspots({
+        prompt,
+        sectionTitle,
+        department,
+        secrets,
+      });
+      return sendJson(res, 200, { hotspots });
     }
 
     if (pathname === '/api/ai/search-images' && method === 'POST') {

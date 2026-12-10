@@ -27,6 +27,18 @@ export type BlockType =
 
 export type ImageSourceMode = 'auto' | 'atlas' | 'ai';
 
+export type HotspotColor = 'purple' | 'pink' | 'teal' | 'gold';
+
+export interface ImageHotspot {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  description: string;
+  category?: string;
+  color?: HotspotColor;
+}
+
 export interface VisualCandidate {
   id: string;
   url: string;
@@ -55,6 +67,7 @@ export interface ContentBlock {
   imageSourceMode?: ImageSourceMode;
   imageIsDiagram?: boolean;
   imageSourceLabel?: string;
+  hotspots?: ImageHotspot[];
   // Character Dialogue block fields
   characterId?: string;
   characterName?: string;

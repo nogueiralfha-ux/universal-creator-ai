@@ -3348,3 +3348,333 @@ button:disabled {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* =================================================
+   V4 INTERACTIVE IMAGE HOTSPOTS, EXPLORE & VISUAL QUIZ
+   ================================================= */
+.interactive-visual-wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+.hotspot-mode-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.hotspot-mode-pills button {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--muted);
+  border-radius: 14px;
+  padding: 4px 10px;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.hotspot-mode-pills button:hover {
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+.hotspot-mode-pills button.active {
+  background: linear-gradient(100deg, hsl(247, 87%, 65%), hsl(323, 78%, 58%));
+  border-color: transparent;
+  color: #fff;
+}
+
+.auto-pins-btn {
+  border-color: hsl(253, 80%, 82%) !important;
+  background: hsl(253, 100%, 97%) !important;
+  color: var(--purple) !important;
+}
+
+.hotspot-inner-stage {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  max-width: 100%;
+  margin: 0 auto;
+  user-select: none;
+}
+
+.stage-edit-cursor .hotspot-inner-stage {
+  cursor: crosshair;
+}
+
+.hotspot-pin-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  border: 2.5px solid #fff;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  z-index: 6;
+  box-shadow: 0 4px 14px rgba(7, 16, 30, 0.38);
+  animation: hotspotPulse 2.4s infinite ease-in-out;
+}
+
+.hotspot-pin-btn:hover {
+  transform: translate(-50%, -50%) scale(1.16);
+  z-index: 8;
+}
+
+.stage-edit-cursor .hotspot-pin-btn {
+  cursor: grab;
+  animation: none;
+}
+
+.stage-edit-cursor .hotspot-pin-btn:active {
+  cursor: grabbing;
+}
+
+.pin-purple {
+  background: linear-gradient(135deg, #7656ee, #5b3fd4);
+}
+.pin-pink {
+  background: linear-gradient(135deg, #e943a7, #c92a88);
+}
+.pin-teal {
+  background: linear-gradient(135deg, #22b8cf, #0c8599);
+}
+.pin-gold {
+  background: linear-gradient(135deg, #f59f00, #d97706);
+}
+
+.hotspot-pin-btn.pin-active {
+  transform: translate(-50%, -50%) scale(1.22);
+  box-shadow: 0 0 0 5px rgba(118, 86, 238, 0.34), 0 6px 18px rgba(7, 16, 30, 0.45);
+  z-index: 9;
+}
+
+.hotspot-pin-btn.pin-solved {
+  background: linear-gradient(135deg, #12b886, #087f5b) !important;
+  animation: none;
+}
+
+@keyframes hotspotPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(118, 86, 238, 0.45), 0 4px 12px rgba(7, 16, 30, 0.34);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(118, 86, 238, 0), 0 4px 12px rgba(7, 16, 30, 0.34);
+  }
+}
+
+/* Explore Inspector Card */
+.hotspot-inspector-card {
+  background: linear-gradient(180deg, hsl(253, 100%, 99%), #ffffff);
+  border-top: 1px solid var(--line);
+  padding: 13px 15px;
+  display: grid;
+  gap: 9px;
+}
+
+.inspector-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.inspector-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pin-mini-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.inspector-cat {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: var(--purple);
+}
+
+.inspector-title-group b {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.inspector-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspector-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: hsl(222, 20%, 26%);
+}
+
+.hotspot-legend-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+
+.legend-chip {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 15px;
+  padding: 4px 9px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-chip span {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: hsl(253, 90%, 94%);
+  color: var(--purple);
+  font-size: 8.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.legend-chip.active {
+  border-color: var(--purple);
+  background: hsl(253, 100%, 96.5%);
+  color: var(--purple);
+}
+
+.legend-chip.active span {
+  background: var(--purple);
+  color: #fff;
+}
+
+/* Visual Quiz Mode */
+.hotspot-quiz-banner {
+  background: linear-gradient(95deg, hsl(253, 95%, 97%), hsl(324, 90%, 97.5%));
+  border-bottom: 1px solid hsl(253, 75%, 88%);
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.quiz-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+}
+
+.quiz-step-badge {
+  background: var(--purple);
+  color: #fff;
+  border-radius: 12px;
+  padding: 3px 9px;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.quiz-banner-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.quiz-hint-text {
+  width: 100%;
+  font-size: 10.5px;
+  color: hsl(245, 35%, 30%);
+  background: rgba(255, 255, 255, 0.75);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.hotspot-quiz-feedback {
+  padding: 9px 14px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hotspot-quiz-feedback.ok {
+  background: hsl(158, 60%, 93%);
+  color: hsl(164, 80%, 23%);
+}
+
+.hotspot-quiz-feedback.err {
+  background: hsl(34, 95%, 94%);
+  color: hsl(26, 85%, 32%);
+}
+
+.hotspot-quiz-finish {
+  background: hsl(158, 60%, 95%);
+  border-bottom: 1px solid hsl(158, 50%, 82%);
+  padding: 12px 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hotspot-quiz-finish p {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  color: hsl(164, 65%, 26%);
+}
+
+/* Edit Mode */
+.hotspot-edit-banner {
+  background: hsl(215, 70%, 97%);
+  border-bottom: 1px solid hsl(215, 50%, 88%);
+  padding: 8px 14px;
+  font-size: 10.5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hotspot-editor-form {
+  background: hsl(225, 45%, 98.5%);
+  border-top: 1px solid var(--line);
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.hotspot-edit-desc-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}

@@ -2,6 +2,7 @@ import {
   AIProviderType,
   BrandKit,
   Character,
+  ImageHotspot,
   ImageSourceMode,
   ImageStylePreset,
   MediaAsset,
@@ -117,11 +118,13 @@ export async function saveBrandKitToDb(brandKit: BrandKit): Promise<boolean> {
 
 export async function generateImageViaApi(params: {
   prompt: string;
+  sectionTitle?: string;
   department?: string;
   style: ImageStylePreset;
   aspect?: '16:9' | '1:1' | '3:4';
   sourceMode?: ImageSourceMode;
   isAvatar?: boolean;
+  withHotspots?: boolean;
   saveToLibrary?: boolean;
   brandKit?: BrandKit | null;
 }): Promise<{
@@ -130,6 +133,7 @@ export async function generateImageViaApi(params: {
   sourceLabel?: string;
   isDiagram?: boolean;
   backupUrl?: string;
+  hotspots?: ImageHotspot[];
 }> {
   try {
     const res = await fetch('/api/ai/generate-image', {
@@ -173,6 +177,47 @@ export async function generateImageViaApi(params: {
       createdAt: new Date().toISOString(),
     },
   };
+}
+
+export async function generateHotspotsViaApi(params: {
+  prompt: string;
+  sectionTitle?: string;
+  department?: string;
+}): Promise<ImageHotspot[]> {
+  try {
+    const res = await fetch('/api/ai/generate-hotspots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(params),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.hotspots)) return data.hotspots as ImageHotspot[];
+    }
+  } catch {
+    // fallback below
+  }
+  return [
+    {
+      id: `hs-${Date.now()}-1`,
+      x: 32,
+      y: 36,
+      label: 'Ponto Principal',
+      category: 'Destaque Visual',
+      description: `Estrutura central relacionada a ${params.sectionTitle || params.prompt}.`,
+      color: 'purple',
+    },
+    {
+      id: `hs-${Date.now()}-2`,
+      x: 68,
+      y: 54,
+      label: 'Detalhe Complementar',
+      category: 'Aplicação',
+      description: 'Clique em Editar Pinos para arrastar ou personalizar esta explicação.',
+      color: 'teal',
+    },
+  ];
 }
 
 export async function searchVisualCandidatesViaApi(params: {

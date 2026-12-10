@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { uid } from '../services/aiEngine';
-import { searchVisualCandidatesViaApi } from '../services/apiClient';
+import {
+  generateHotspotsViaApi,
+  searchVisualCandidatesViaApi,
+} from '../services/apiClient';
 import {
   BlockType,
   BrandKit,
@@ -14,6 +17,7 @@ import {
   ProjectSection,
   VisualCandidate,
 } from '../types/studio';
+import { InteractiveImageStage } from './InteractiveImageStage';
 import { SmartImage } from './SmartImage';
 import {
   extractSectionNarrationItems,
@@ -76,6 +80,7 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
 
   const [generatingCover, setGeneratingCover] = useState(false);
   const [generatingBlockId, setGeneratingBlockId] = useState<string | null>(null);
+  const [generatingPinsBlockId, setGeneratingPinsBlockId] = useState<string | null>(null);
   const [candidatesByBlock, setCandidatesByBlock] = useState<Record<string, VisualCandidate[]>>({});
   const [searchingBlockId, setSearchingBlockId] = useState<string | null>(null);
 
@@ -254,13 +259,20 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
       updateSection(safeIdx, { blocks: nextBlocks });
       setGeneratingBlockId(blockId);
       try {
-        const asset = await onGenerateAiImage({
-          prompt: promptText,
-          department: project.department,
-          style: defaultStyle,
-          aspect: '16:9',
-          sourceMode: 'auto',
-        });
+        const [asset, autoPins] = await Promise.all([
+          onGenerateAiImage({
+            prompt: promptText,
+            department: project.department,
+            style: defaultStyle,
+            aspect: '16:9',
+            sourceMode: 'auto',
+          }),
+          generateHotspotsViaApi({
+            prompt: promptText,
+            sectionTitle: cleanSec,
+            department: project.department,
+          }),
+        ]);
         updateSection(safeIdx, {
           blocks: nextBlocks.map((b) =>
             b.id === blockId
@@ -270,11 +282,12 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
                   imageBackupUrl: asset.backupUrl,
                   imageIsDiagram: asset.isDiagram,
                   imageSourceLabel: asset.sourceLabel,
+                  hotspots: autoPins,
                 }
               : b
           ),
         });
-        onNotify('Imagem precisa obtida e inserida no capítulo!');
+        onNotify('Diagrama interativo com pinos clicáveis inserido no capítulo!');
       } finally {
         setGeneratingBlockId(null);
       }
@@ -806,25 +819,40 @@ export const StructuredEditor: React.FC<StructuredEditorProps> = ({
 
                   {blk.type === 'image' && (
                     <div className="ai-image-block">
-                      <div className="image-source-topbar">
-                        <span className="image-source-tag">
-                          {blk.imageSourceLabel ||
-                            (blk.imageIsDiagram ? '⚕ Atlas Científico Real' : '🎨 Ilustração Visual')}
-                        </span>
-                      </div>
                       {blk.imageUrl ? (
-                        <SmartImage
+                        <InteractiveImageStage
                           src={blk.imageUrl}
                           backupSrc={blk.imageBackupUrl}
-                          alt={blk.title || blk.content || 'Ilustração do Capítulo'}
-                          className="block-rendered-img"
+                          alt={blk.title || blk.content || 'Ilustração Interativa'}
                           containMode={Boolean(
                             blk.imageIsDiagram || blk.imageStyle === 'scientific'
                           )}
+                          sourceLabel={blk.imageSourceLabel}
+                          hotspots={blk.hotspots || []}
+                          isGeneratingHotspots={generatingPinsBlockId === blk.id}
+                          onChangeHotspots={(nextPins) =>
+                            updateBlock(blk.id, { hotspots: nextPins })
+                          }
+                          onAutoGenerateHotspots={async () => {
+                            setGeneratingPinsBlockId(blk.id);
+                            try {
+                              const pins = await generateHotspotsViaApi({
+                                prompt: blk.imagePrompt || blk.title || currentSection.title,
+                                sectionTitle: currentSection.title,
+                                department: project.department,
+                              });
+                              updateBlock(blk.id, { hotspots: pins });
+                              onNotify(
+                                `✦ ${pins.length} pinos interativos gerados! Experimente o Modo Explorar e o Quiz Visual.`
+                              );
+                            } finally {
+                              setGeneratingPinsBlockId(null);
+                            }
+                          }}
                         />
                       ) : (
                         <div className="image-loading-placeholder">
-                          ✦ Obtendo imagem precisa em alta definição...
+                          ✦ Obtendo imagem interativa em alta definição...
                         </div>
                       )}
                       <input

@@ -58,7 +58,7 @@ import {
 } from './types/studio';
 import { speakSingleText } from './utils/ambientAudio';
 
-const PROJECTS_STORAGE_KEY = 'ucai_projects_v2';
+const PROJECTS_STORAGE_KEY = 'ucai_projects_v3';
 
 const DEFAULT_BRAND_KIT: BrandKit = {
   brandName: 'Universal Creator Press',
@@ -170,7 +170,10 @@ export const App: React.FC = () => {
 
     if (payload.projects.length > 0) {
       const upgraded = payload.projects.map((p) => {
-        if (p.isDemo && !p.coverImageUrl) {
+        const hasMissingHotspotsOnDemo =
+          p.id === 'demo-atlas-anatomia' &&
+          !p.sections[0]?.blocks.some((b) => b.type === 'image' && (b.hotspots?.length || 0) > 0);
+        if ((p.isDemo && !p.coverImageUrl) || hasMissingHotspotsOnDemo) {
           const freshDemo = INITIAL_PROJECTS.find((d) => d.id === p.id);
           if (freshDemo) return freshDemo;
         }
@@ -293,10 +296,12 @@ export const App: React.FC = () => {
             .replace(/^Fundamentos e Visão Geral:\s*/i, '');
           return generateImageViaApi({
             prompt: `${cleanSecTopic} (${project.title})`,
+            sectionTitle: cleanSecTopic,
             department: project.department,
             style: autoStyle,
             aspect: '16:9',
             sourceMode: 'auto',
+            withHotspots: true,
             saveToLibrary: false,
             brandKit,
           });
@@ -310,8 +315,8 @@ export const App: React.FC = () => {
         const imgBlock: ContentBlock = {
           id: uid('blk'),
           type: 'image',
-          title: `Ilustração · ${cleanSecTopic}`,
-          content: `${vis.asset.title} — ${vis.sourceLabel || 'Ilustração verificada'}`,
+          title: `Mapa Interativo · ${cleanSecTopic}`,
+          content: `${vis.asset.title} — Clique nos pinos para explorar ou jogue o Quiz Visual`,
           imageUrl: vis.asset.dataUrl,
           imageBackupUrl: vis.backupUrl || vis.asset.backupUrl,
           imagePrompt: `${cleanSecTopic} (${project.title})`,
@@ -319,6 +324,7 @@ export const App: React.FC = () => {
           imageSourceMode: 'auto',
           imageIsDiagram: vis.isDiagram ?? vis.asset.isDiagram,
           imageSourceLabel: vis.sourceLabel || vis.asset.sourceLabel,
+          hotspots: vis.hotspots || [],
         };
         // Insert right after initial heading + opening paragraph
         const insertAt = Math.min(2, sec.blocks.length);

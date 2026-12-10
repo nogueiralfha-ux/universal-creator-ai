@@ -63,9 +63,14 @@ export function exportProjectToMarkdown(project: Project, brandKit?: BrandKit): 
         if (b.content) lines.push(b.content);
         (b.items || []).forEach((item) => lines.push(`- ${item}`));
       } else if (b.type === 'image') {
-        lines.push(`#### [Ilustração IA] ${b.title || 'Arte Visual'}`);
+        lines.push(`#### [Diagrama Interativo] ${b.title || 'Arte Visual'}`);
         if (b.content) lines.push(`*Legenda:* ${b.content}`);
-        if (b.imagePrompt) lines.push(`*Prompt visual:* ${b.imagePrompt}`);
+        if (b.hotspots && b.hotspots.length > 0) {
+          lines.push('**Pontos Interativos Mapeados:**');
+          b.hotspots.forEach((h, hIdx) => {
+            lines.push(`${hIdx + 1}. **${h.label}** (${h.category || 'Destaque'}): ${h.description}`);
+          });
+        }
       } else if (b.type === 'dialogue') {
         lines.push(`> **💬 ${b.characterName || 'Personagem'} (${b.characterRole || 'Mentor'}):** "${b.content}"`);
       } else if (b.type === 'slide') {
@@ -113,9 +118,19 @@ export function exportProjectToWordDoc(project: Project, brandKit?: BrandKit): v
             </div>`;
           }
           if (b.type === 'image' && b.imageUrl) {
+            const hsHtml =
+              b.hotspots && b.hotspots.length > 0
+                ? `<ol style="text-align:left;font-size:12px;color:#1f2937;background:#f8fafc;padding:10px 26px;border-radius:8px;margin-top:8px;">${b.hotspots
+                    .map(
+                      (h) =>
+                        `<li><strong>${escapeHtml(h.label)}</strong>: ${escapeHtml(h.description)}</li>`
+                    )
+                    .join('')}</ol>`
+                : '';
             return `<div style="margin:16px 0;text-align:center;">
               <img src="${b.imageUrl}" alt="${escapeHtml(b.title || 'Ilustração')}" style="max-width:100%;border-radius:8px;" />
               <p style="font-size:12px;color:#6b7280;margin-top:4px;"><em>${escapeHtml(b.content || b.title || '')}</em></p>
+              ${hsHtml}
             </div>`;
           }
           if (b.type === 'dialogue') {
