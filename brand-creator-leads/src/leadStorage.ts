@@ -6,7 +6,7 @@ const SETTINGS_STORAGE_KEY = 'brandlab_agency_settings_v1';
 export const DEFAULT_AGENCY_SETTINGS: AgencySettings = {
   agencyName: import.meta.env.VITE_BRAND_AGENCY_NAME || 'BrandCreator Pro — Assessoria de Marca Própria',
   consultantName: 'Especialista em Marca Própria',
-  consultantWhatsapp: import.meta.env.VITE_CONSULTANT_WHATSAPP || '5511999999999',
+  consultantWhatsapp: import.meta.env.VITE_CONSULTANT_WHATSAPP || '5516997327255',
   calendarUrl: '',
   starterGuideUrl: '',
   webhookUrl: import.meta.env.VITE_LEAD_WEBHOOK_URL || '',
@@ -188,7 +188,15 @@ export function loadAgencySettings(): AgencySettings {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_AGENCY_SETTINGS;
-    return { ...DEFAULT_AGENCY_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<AgencySettings>;
+    if (
+      !parsed.consultantWhatsapp ||
+      parsed.consultantWhatsapp === '5511999999999' ||
+      parsed.consultantWhatsapp === '16667327255'
+    ) {
+      parsed.consultantWhatsapp = DEFAULT_AGENCY_SETTINGS.consultantWhatsapp;
+    }
+    return { ...DEFAULT_AGENCY_SETTINGS, ...parsed };
   } catch {
     return DEFAULT_AGENCY_SETTINGS;
   }

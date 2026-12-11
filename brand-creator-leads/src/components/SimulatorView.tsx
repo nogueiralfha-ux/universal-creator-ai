@@ -137,7 +137,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   };
 
   const buildConsultantWhatsAppUrl = () => {
-    const cleanPhone = settings.consultantWhatsapp.replace(/\D/g, '');
+    const rawDigits = settings.consultantWhatsapp.replace(/\D/g, '');
+    const cleanPhone = rawDigits.length <= 11 && !rawDigits.startsWith('55') ? `55${rawDigits}` : rawDigits;
     const text = encodeURIComponent(
       `Olá! Acabei de gerar o Dossiê da minha marca própria *${concept.brandName}* (${NICHE_CATALOG[input.niche].label}).\n` +
         `• Produto: ${concept.heroProductTitle}\n` +
