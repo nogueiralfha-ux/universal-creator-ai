@@ -1,0 +1,16 @@
+{
+  "name": "BrandLab AI — Simulador & Captação Marca Própria",
+  "short_name": "BrandLab AI",
+  "description": "Simulador de viabilidade financeira, mockup de embalagem e CRM de captação para projetos de Marca Própria.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f131a",
+  "theme_color": "#7c5cff",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
